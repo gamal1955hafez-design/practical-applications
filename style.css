@@ -106,4 +106,4 @@ small.muted{color:#7a8091}
 .vwrap h3{color:var(--gold);margin:0 0 10px;font-size:17px}
 .vwrap video{width:100%;display:block;border-radius:10px;background:#000}
 
-.figs figure img{width:auto;max-width:100%;height:auto;display:block;margin:0 auto}
+.figs figure img{width:auto;max-width:100%;max-height:70vh;height:auto;display:block;margin:0 auto}
