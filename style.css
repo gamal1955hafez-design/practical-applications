@@ -66,6 +66,8 @@ article ul li::marker{color:var(--gold)}
 article b{color:#111a2e}
 article a{word-break:break-word}
 .figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0 18px}
+.figs.wide{grid-template-columns:1fr}
+.figs:has(>figure:only-child){grid-template-columns:1fr}
 figure{margin:0;background:#fbf8f0;border:1px solid var(--line);border-radius:12px;padding:6px;text-align:center}
 figure img{width:100%;height:auto;border-radius:8px;display:block;cursor:zoom-in;background:#fff}
 .vids{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
