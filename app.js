@@ -75,3 +75,28 @@ function buildLightbox(){
 document.addEventListener('DOMContentLoaded',()=>{
   buildHeader();buildTOC();buildFooter();buildLightbox();
 });
+
+/* appendix 1, section 4: her deck renders replace the line drawings where the deck has one */
+(function(){
+  try{
+    var imgs=document.querySelectorAll('img[src*="app1_s4_"]');
+    if(!imgs.length) return;
+    var apply=function(){
+      var map={};
+      ['POSES_S4A','POSES_S4B'].forEach(function(k){var m=window[k]||{};for(var p in m){map[p]=m[p];}});
+      if(!Object.keys(map).length) return;
+      Array.prototype.forEach.call(imgs,function(im){
+        var m=(im.getAttribute('src')||'').match(/app1_s4_(\d+)\./);
+        if(!m) return;
+        var v=map['app1_s4_'+m[1]];
+        if(v){im.src=v;im.removeAttribute('loading');}
+      });
+    };
+    ['a','b'].forEach(function(sfx){
+      var s=document.createElement('script');
+      s.src='img/poses-s4'+sfx+'.js';
+      s.onload=apply;
+      document.head.appendChild(s);
+    });
+  }catch(e){}
+})();
