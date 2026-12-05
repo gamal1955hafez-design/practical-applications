@@ -1,0 +1,23 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بنك الأسئلة | تطبيقات عملية في مجال التخصص (1)</title>
+<meta name="description" content="تطبيقات عملية في مجال التخصص (1) — تمرينات وعروض رياضية، أ.د إيمان جمال حافظ">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"><script>
+fetch('bank.json').then(r=>r.json()).then(d=>{
+  const by={};d.forEach(q=>{(by[q.ch]=by[q.ch]||[]).push(q)});
+  let h='';Object.keys(by).forEach(k=>{
+    h+=`<h2>${k} <small style="color:#8a7a55;font-weight:400">(${by[k].length} سؤالاً)</small></h2>`;
+    by[k].forEach((q,i)=>{h+=`<details><summary>${i+1}. ${q.q}</summary>
+      <ul>${q.o.map((o,j)=>`<li${j==q.a?' style="color:#1d6b3f;font-weight:700"':''}>${o}</li>`).join('')}</ul>
+      <p class="exp"><b>الإجابة:</b> ${q.o[q.a]}${q.e?' — '+q.e:''}</p></details>`;});
+  });
+  document.getElementById('bank').innerHTML=h;
+  document.getElementById('total').textContent=d.length;
+});</script>
+</head><body>
+<main><div class="chaphead"><div class="k">بنك الأسئلة</div><h1>بنك أسئلة المقرر</h1><p><span id="total">…</span> سؤالاً في الفصول الأربعة والملاحق، بالإجابة الصحيحة والشرح. اضغطي على أي سؤال لعرض إجابته.</p></div>
+<div class="layout"><aside class="toc" id="toc"></aside><div><article id="bank"><p>جارٍ التحميل…</p></article>
+<div class="pager"><a class="btn" href="exam.html">إلى الامتحان ←</a><button class="btn ghost" onclick="window.print()">طباعة</button></div></div></div></main>
+<script src="app.js"></script>
+</body></html>
