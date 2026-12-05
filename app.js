@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     };
     ['a','b'].forEach(function(sfx){
       var s=document.createElement('script');
-      s.src='img/poses-s4'+sfx+'.js';
+      s.src='img/poses-s4'+sfx+'.js/poses-s4'+sfx+'.js';
       s.onload=apply;
       document.head.appendChild(s);
     });
