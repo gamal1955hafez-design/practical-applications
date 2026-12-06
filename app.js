@@ -100,3 +100,33 @@ document.addEventListener('DOMContentLoaded',()=>{
     });
   }catch(e){}
 })();
+/* appendix 1 swap: extra sections */
+(function(){
+  var origs=[];
+  var all=document.querySelectorAll('img');
+  for(var i=0;i<all.length;i++){
+    var s=all[i].getAttribute('src')||'';
+    if(/app1_s[0-9]_[0-9]+\./.test(s)){all[i].setAttribute('data-orig',s);origs.push(all[i]);}
+  }
+  function apply(){
+    var map={};
+    ['POSES_S4A','POSES_S4B','POSES_S4C','POSES_S2','POSES_S5'].forEach(function(k){
+      var m=window[k]||{};for(var p in m){map[p]=m[p];}
+    });
+    if(!Object.keys(map).length) return;
+    for(var i=0;i<origs.length;i++){
+      var im=origs[i], o=im.getAttribute('data-orig')||'';
+      var mm=o.match(/app1_(s[0-9])_([0-9]+)\./); if(!mm) continue;
+      var v=map['app1_'+mm[1]+'_'+mm[2]];
+      if(v && im.getAttribute('src')!==v){im.src=v;im.removeAttribute('loading');}
+    }
+  }
+  var list=['poses-s2.js','poses-s4.js','poses-s5.js'], n=0;
+  list.forEach(function(f){
+    var s=document.createElement('script'); s.src='img/'+f;
+    s.onload=function(){ if(++n===list.length) apply(); };
+    document.head.appendChild(s);
+  });
+  window.addEventListener('load',apply);
+  setTimeout(apply,500); setTimeout(apply,2000);
+})();
