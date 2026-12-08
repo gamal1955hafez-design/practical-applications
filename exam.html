@@ -6,6 +6,16 @@
 <link rel="stylesheet" href="style.css"><script>
 var BANK=[],Q=[],qi=0,sc=0,wrong=[],locked=false,timer=null,left=3600,att=null,answers={},busy=false;
 var SB_URL='https://qsaygcxbxpznyylhmdou.supabase.co',SB_KEY='sb_publishable_6VuUvs-uAh1dORIwG9-5zg_hvZiLcgw';
+var PAPERS={
+ full:{label:'الامتحان الشامل',tag:null,n:25,min:60,desc:'٢٥ سؤالاً عشوائياً من كل الفصول، بوقت ساعة واحدة.'},
+ ch1:{label:'امتحان الفصل الأول',tag:'الفصل الأول',n:10,min:20,desc:'١٠ أسئلة من الفصل الأول · التمرينات الإيقاعية، بوقت عشرين دقيقة.'},
+ ch2:{label:'امتحان الفصل الثاني',tag:'الفصل الثاني',n:10,min:20,desc:'١٠ أسئلة من الفصل الثاني · أدوات التمرينات الفنية، بوقت عشرين دقيقة.'},
+ ch3:{label:'امتحان الفصل الثالث',tag:'الفصل الثالث',n:10,min:20,desc:'١٠ أسئلة من الفصل الثالث · أداة الطوق، بوقت عشرين دقيقة.'},
+ ch4:{label:'امتحان الفصل الرابع',tag:'الفصل الرابع',n:10,min:20,desc:'١٠ أسئلة من الفصل الرابع · العروض الرياضية، بوقت عشرين دقيقة.'},
+ app1:{label:'امتحان ملحق (١)',tag:'ملحق (1)',n:10,min:20,desc:'١٠ أسئلة من ملحق (١) · الأوضاع وكتابة التمرين، بوقت عشرين دقيقة.'}
+};
+var PAPER=(function(){var p=new URLSearchParams(location.search).get('paper')||'full';return PAPERS[p]?p:'full';})();
+var P=PAPERS[PAPER];
 function rpc(fn,args){
   return fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})})
    .then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}
@@ -16,24 +26,36 @@ function savedName(){try{return localStorage.getItem('pa_name')||''}catch(e){ret
 function rememberName(v){try{localStorage.setItem('pa_name',v)}catch(e){}}
 function savedEmail(){try{return localStorage.getItem('pa_email')||''}catch(e){return ''}}
 function rememberEmail(v){try{localStorage.setItem('pa_email',v)}catch(e){}}
+function pool(){
+  if(PAPER==='full'){
+    var by={};BANK.forEach(function(q){(by[q.ch]=by[q.ch]||[]).push(q)});
+    var total=Math.min(25,BANK.length),keys=Object.keys(by),acc=[];
+    keys.forEach(function(k){var take=Math.max(2,Math.round(total*by[k].length/BANK.length));acc=acc.concat(sh(by[k].slice()).slice(0,take));});
+    return sh(acc).slice(0,total);
+  }
+  var mine=BANK.filter(function(q){return String(q.ch||'').indexOf(P.tag)===0});
+  return sh(mine.slice()).slice(0,Math.min(P.n,mine.length));
+}
 async function start(){
   if(busy)return;busy=true;
-  var nm=document.getElementById('nm'),em=document.getElementById('em');
+  var nm=document.getElementById('nm'),em=document.getElementById('em'),msg=document.getElementById('nmsg');
   var name=(nm?nm.value:'').trim().replace(/\s+/g,' ');
   var mail=(em?em.value:'').trim();
   rememberName(name);rememberEmail(mail);
-  if(!BANK.length){BANK=await (await fetch('bank.json')).json();}
-  var by={};BANK.forEach(function(q){(by[q.ch]=by[q.ch]||[]).push(q)});
-  var total=Math.min(25,BANK.length),keys=Object.keys(by),pool=[];
-  keys.forEach(function(k){var take=Math.max(2,Math.round(total*by[k].length/BANK.length));pool=pool.concat(sh(by[k].slice()).slice(0,take));});
-  var qs=sh(pool).slice(0,total);
-  var idxs=qs.map(function(q){return BANK.indexOf(q)});
-  var id=null;
-  try{id=await rpc('pa_start',{p_name:name,p_email:mail,p_questions:idxs});}catch(e){id=null;}
-  att=id;Q=qs;qi=0;sc=0;wrong=[];answers={};left=3600;busy=false;
-  document.getElementById('intro').style.display='none';
-  document.getElementById('exam').style.display='block';
-  clearInterval(timer);timer=setInterval(tick,1000);ask();
+  if(msg)msg.textContent='جارٍ التحضير...';
+  try{
+    if(!BANK.length){BANK=await (await fetch('bank.json')).json();}
+    var qs=pool();
+    if(!qs.length){busy=false;if(msg)msg.textContent='لا توجد أسئلة لهذا الجزء بعد.';return;}
+    var idxs=qs.map(function(q){return BANK.indexOf(q)});
+    var id=null;
+    try{id=await rpc('pa_start',{p_name:name,p_email:mail,p_questions:idxs,p_paper:PAPER});}catch(e){id=null;}
+    att=id;Q=qs;qi=0;sc=0;wrong=[];answers={};left=P.min*60;busy=false;
+    if(msg)msg.textContent='';
+    document.getElementById('intro').style.display='none';
+    document.getElementById('exam').style.display='block';
+    clearInterval(timer);timer=setInterval(tick,1000);ask();
+  }catch(e){busy=false;if(msg)msg.textContent='تعذر تجهيز الأسئلة. تحققي من الاتصال وحاولي مرة أخرى.';}
 }
 function tick(){left--;if(left<=0){clearInterval(timer);fin();return;}
   var c=document.getElementById('clock');if(c)c.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');}
@@ -50,32 +72,38 @@ function next(){qi++;if(qi<Q.length)ask();else fin();}
 function fin(){clearInterval(timer);var pct=Math.round(sc/Q.length*100);
   var by={};Q.forEach(function(q){by[q.ch]=by[q.ch]||[0,0];by[q.ch][0]++;});wrong.forEach(function(w){by[w.q.ch][1]++;});
   document.getElementById('exam').innerHTML=`<div class="exambox"><h2 style="color:var(--navy);margin-top:0">النتيجة: ${sc} من ${Q.length} — ${pct}%</h2>
+  <p class="muted" style="margin-top:0">${P.label}</p>
   <p>${pct>=85?'ممتاز 🌟 راجعي الأخطاء فقط.':pct>=65?'جيد، راجعي الأخطاء أدناه ثم أعيدي المحاولة.':'تحتاجين إلى مراجعة الدروس قبل إعادة الامتحان.'}</p>
   <table class="data"><tr><th>الفصل</th><th>الأسئلة</th><th>الصحيحة</th></tr>${Object.keys(by).map(function(k){return `<tr><td>${k}</td><td>${by[k][0]}</td><td>${by[k][0]-by[k][1]}</td></tr>`}).join('')}</table>
   ${wrong.length?'<h3>مراجعة الأخطاء</h3>'+wrong.map(function(w){return `<details open><summary>${w.q.q}</summary><p>إجابتك: ${w.q.o[w.i]}<br>الصحيحة: <b>${w.q.o[w.q.a]}</b></p><p>${w.q.e||''}</p></details>`}).join(''):'<p>لا أخطاء — نتيجة كاملة.</p>'}
-  <div class="cta"><button class="btn" onclick="start()">امتحان جديد</button><a class="btn ghost" href="bank.html">مراجعة بنك الأسئلة</a></div></div>`;
+  <div class="cta"><button class="btn" onclick="start()">إعادة الامتحان</button><a class="btn ghost" href="bank.html">مراجعة بنك الأسئلة</a></div></div>`;
   if(att){var a=att;att=null;try{rpc('pa_submit',{p_attempt:a,p_answers:answers}).catch(function(){});}catch(e){}}
 }
 document.addEventListener('DOMContentLoaded',function(){
   var nm=document.getElementById('nm'),em=document.getElementById('em');
   if(nm)nm.value=savedName();
   if(em)em.value=savedEmail();
+  var t=document.getElementById('ph1');if(t)t.textContent=P.label;
+  var d=document.getElementById('pdesc');if(d)d.textContent=P.desc;
+  var c=document.getElementById('pcount');if(c)c.textContent=P.label;
+  document.title=P.label+' | تطبيقات عملية في مجال التخصص (1)';
   fetch('bank.json').then(function(r){return r.json()}).then(function(d){BANK=d;
     document.getElementById('cnt').textContent=d.length;
     document.getElementById('intro').style.display='block';});
 });
 </script>
 </head><body>
-<main><div class="chaphead"><div class="k">الامتحان</div><h1>امتحان المقرر</h1><p>٢٥ سؤالاً عشوائياً من بنك أسئلة المقرر (<span id="cnt">…</span> سؤالاً)، بوقت ساعة واحدة، وتُعرض النتيجة مع مراجعة كل خطأ.</p></div>
+<main><div class="chaphead"><div class="k">الامتحان</div><h1 id="ph1">امتحان المقرر</h1><p id="pdesc">٢٥ سؤالاً عشوائياً من بنك أسئلة المقرر (<span id="cnt">…</span> سؤالاً)، بوقت ساعة واحدة، وتُعرض النتيجة مع مراجعة كل خطأ.</p></div>
 <div id="intro" style="display:none" class="exambox"><h2 style="margin-top:0;color:var(--navy)">قبل أن تبدئي</h2>
-<ul><li>الأسئلة اختيار من متعدد، سؤال واحد في كل شاشة.</li><li>بعد اختيار الإجابة تظهر الصحيحة فوراً مع شرح قصير.</li><li>الوقت ساعة واحدة، وفي نهايته تُعرض النتيجة تلقائياً.</li><li>يمكنك إعادة الامتحان أي عدد من المرات — تُختار أسئلة جديدة كل مرة.</li></ul>
+<ul><li>الأسئلة اختيار من متعدد، سؤال واحد في كل شاشة.</li><li>بعد اختيار الإجابة تظهر الصحيحة فوراً مع شرح قصير.</li><li>عند انتهاء الوقت تُعرض النتيجة تلقائياً.</li><li>يمكنك إعادة الامتحان أي عدد من المرات — تُختار أسئلة جديدة كل مرة.</li></ul>
 <div style="margin:14px 0 4px"><label for="nm" style="display:block;font-weight:700;color:var(--navy);margin-bottom:5px">اسمك الثلاثي</label>
 <input id="nm" type="text" maxlength="120" autocomplete="name" placeholder="مثال: مريم أحمد محمد" style="width:100%;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)">
 <small class="muted" style="display:block;margin-top:5px">الاسم يظهر للمعلمة في سجل المتابعة. لو سبتيه فاضي، المحاولة تُسجل من غير اسم.</small></div>
 <div style="margin:12px 0 4px"><label for="em" style="display:block;font-weight:700;color:var(--navy);margin-bottom:5px">بريدك الجامعي</label>
 <input id="em" type="email" maxlength="120" autocomplete="email" placeholder="اكتبي بريدك الجامعي" style="width:100%;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)">
 <small class="muted" style="display:block;margin-top:5px">بريدك الجامعي هو اللي يميّزك لو تكرر اسمك. لو سبتيه فاضي، المحاولة تُسجل بالاسم بس.</small></div>
-<div class="cta"><button class="btn" onclick="start()">ابدئي الامتحان</button><a class="btn ghost" href="bank.html">راجعي بنك الأسئلة أولاً</a></div></div>
+<div class="cta"><button class="btn" onclick="start()">ابدئي الامتحان</button><a class="btn ghost" href="bank.html">راجعي بنك الأسئلة أولاً</a></div>
+<div id="nmsg" class="muted" style="margin-top:8px"></div></div>
 <div id="exam" style="display:none"></div></main>
 <script src="app.js"></script>
 </body></html>
