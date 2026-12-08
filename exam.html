@@ -24,8 +24,6 @@ function rpc(fn,args){
 function sh(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),v=a[i];a[i]=a[j];a[j]=v;}return a;}
 function savedName(){try{return localStorage.getItem('pa_name')||''}catch(e){return ''}}
 function rememberName(v){try{localStorage.setItem('pa_name',v)}catch(e){}}
-function savedEmail(){try{return localStorage.getItem('pa_email')||''}catch(e){return ''}}
-function rememberEmail(v){try{localStorage.setItem('pa_email',v)}catch(e){}}
 function pool(seen){
   var ss={};(seen||[]).forEach(function(i){ss[i]=1;});
   var fresh=function(list){return list.filter(function(q){return !ss[BANK.indexOf(q)];});};
@@ -45,10 +43,10 @@ function pool(seen){
 }
 async function start(){
   if(busy)return;busy=true;
-  var nm=document.getElementById('nm'),em=document.getElementById('em'),msg=document.getElementById('nmsg');
+  var nm=document.getElementById('nm'),msg=document.getElementById('nmsg');
   var name=(nm?nm.value:'').trim().replace(/\s+/g,' ');
-  var mail=(em?em.value:'').trim();
-  rememberName(name);rememberEmail(mail);
+  var mail='';
+  rememberName(name);
   if(msg)msg.textContent='جارٍ التحضير...';
   try{
     if(!BANK.length){BANK=await (await fetch('bank.json')).json();}
@@ -89,9 +87,8 @@ function fin(){clearInterval(timer);var pct=Math.round(sc/Q.length*100);
   if(att){var a=att;att=null;try{rpc('pa_submit',{p_attempt:a,p_answers:answers}).catch(function(){});}catch(e){}}
 }
 document.addEventListener('DOMContentLoaded',function(){
-  var nm=document.getElementById('nm'),em=document.getElementById('em');
+  var nm=document.getElementById('nm');
   if(nm)nm.value=savedName();
-  if(em)em.value=savedEmail();
   var t=document.getElementById('ph1');if(t)t.textContent=P.label;
   var d=document.getElementById('pdesc');if(d)d.textContent=P.desc;
   var c=document.getElementById('pcount');if(c)c.textContent=P.label;
@@ -108,9 +105,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <div style="margin:14px 0 4px"><label for="nm" style="display:block;font-weight:700;color:var(--navy);margin-bottom:5px">اسمك الثلاثي</label>
 <input id="nm" type="text" maxlength="120" autocomplete="name" placeholder="مثال: مريم أحمد محمد" style="width:100%;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)">
 <small class="muted" style="display:block;margin-top:5px">الاسم يظهر للمعلمة في سجل المتابعة. لو سبتيه فاضي، المحاولة تُسجل من غير اسم.</small></div>
-<div style="margin:12px 0 4px"><label for="em" style="display:block;font-weight:700;color:var(--navy);margin-bottom:5px">بريدك الجامعي</label>
-<input id="em" type="email" maxlength="120" autocomplete="email" placeholder="اكتبي بريدك الجامعي" style="width:100%;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)">
-<small class="muted" style="display:block;margin-top:5px">بريدك الجامعي هو اللي يميّزك لو تكرر اسمك. لو سبتيه فاضي، المحاولة تُسجل بالاسم بس.</small></div>
+
 <div class="cta"><button class="btn" onclick="start()">ابدئي الامتحان</button><a class="btn ghost" href="bank.html">راجعي بنك الأسئلة أولاً</a></div>
 <div id="nmsg" class="muted" style="margin-top:8px"></div></div>
 <div id="exam" style="display:none"></div></main>
