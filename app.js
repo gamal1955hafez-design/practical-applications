@@ -81,13 +81,13 @@ function buildExamCTA(){
       'ch2.html':['ch2','امتحان الفصل الثاني'],
       'ch3.html':['ch3','امتحان الفصل الثالث'],
       'ch4.html':['ch4','امتحان الفصل الرابع'],
-      'app1.html':['app1','امتحان ملحق (١)']
+      'app1.html':['app1','امتحان ملحق (١)','ثمانية']
     };
     var m=MAP[HERE]; if(!m) return;
     var main=document.querySelector('main'); if(!main) return;
     var box=el('section','');box.id='examcta';
     box.innerHTML='<div class="exambox" style="margin-top:24px"><h2 style="margin-top:0;color:var(--navy)">'+m[1]+'</h2>'
-      +'<p>عشرة أسئلة من أسئلة هذا الجزء، تُصحَّح تلقائياً وتظهر النتيجة فوراً مع مراجعة كل خطأ. يُطلب الاسم والبريد الجامعي في بداية الامتحان فقط.</p>'
+      +'<p>'+(m[2]||'عشرة')+' أسئلة من أسئلة هذا الجزء، تُصحَّح تلقائياً وتظهر النتيجة فوراً مع مراجعة كل خطأ. يُطلب الاسم والبريد الجامعي في بداية الامتحان فقط.</p>'
       +'<div class="cta"><a class="btn" href="exam.html?paper='+m[0]+'">ابدئي '+m[1]+'</a><a class="btn ghost" href="exam.html">الامتحان الشامل (٢٥ سؤالاً)</a></div></div>';
     var pager=main.querySelector('.pager');
     if(pager&&pager.parentNode){pager.parentNode.insertBefore(box,pager);}else{main.appendChild(box);}
