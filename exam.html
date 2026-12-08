@@ -4,38 +4,59 @@
 <meta name="description" content="تطبيقات عملية في مجال التخصص (1) — تمرينات وعروض رياضية، أ.د إيمان جمال حافظ">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"><script>
-let BANK=[],Q=[],qi=0,sc=0,wrong=[],locked=false,timer=null,left=3600;
-function sh(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+var BANK=[],Q=[],qi=0,sc=0,wrong=[],locked=false,timer=null,left=3600,att=null,answers={},busy=false;
+var SB_URL='https://qsaygcxbxpznyylhmdou.supabase.co',SB_KEY='sb_publishable_6VuUvs-uAh1dORIwG9-5zg_hvZiLcgw';
+function rpc(fn,args){
+  return fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})})
+   .then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}
+     if(!r.ok){throw new Error((j&&j.message)||'error')}return j;});});
+}
+function sh(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),v=a[i];a[i]=a[j];a[j]=v;}return a;}
+function savedName(){try{return localStorage.getItem('pa_name')||''}catch(e){return ''}}
+function rememberName(v){try{localStorage.setItem('pa_name',v)}catch(e){}}
 async function start(){
+  if(busy)return;busy=true;
+  var nm=document.getElementById('nm');
+  var name=(nm?nm.value:'').trim().replace(/\s+/g,' ');
+  rememberName(name);
   if(!BANK.length){BANK=await (await fetch('bank.json')).json();}
-  const by={};BANK.forEach(q=>{(by[q.ch]=by[q.ch]||[]).push(q)});
-  const total=Math.min(25,BANK.length),keys=Object.keys(by);
-  let pool=[];keys.forEach(k=>{const take=Math.max(2,Math.round(total*by[k].length/BANK.length));pool=pool.concat(sh([...by[k]]).slice(0,take));});
-  Q=sh(pool).slice(0,total);qi=0;sc=0;wrong=[];left=3600;
+  var by={};BANK.forEach(function(q){(by[q.ch]=by[q.ch]||[]).push(q)});
+  var total=Math.min(25,BANK.length),keys=Object.keys(by),pool=[];
+  keys.forEach(function(k){var take=Math.max(2,Math.round(total*by[k].length/BANK.length));pool=pool.concat(sh(by[k].slice()).slice(0,take));});
+  var qs=sh(pool).slice(0,total);
+  var idxs=qs.map(function(q){return BANK.indexOf(q)});
+  var id=null;
+  try{id=await rpc('pa_start',{p_name:name,p_questions:idxs});}catch(e){id=null;}
+  att=id;Q=qs;qi=0;sc=0;wrong=[];answers={};left=3600;busy=false;
   document.getElementById('intro').style.display='none';
   document.getElementById('exam').style.display='block';
   clearInterval(timer);timer=setInterval(tick,1000);ask();
 }
 function tick(){left--;if(left<=0){clearInterval(timer);fin();return;}
-  const c=document.getElementById('clock');if(c)c.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');}
-function ask(){locked=false;const q=Q[qi];
+  var c=document.getElementById('clock');if(c)c.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');}
+function ask(){locked=false;var q=Q[qi];
   document.getElementById('exam').innerHTML=`<div class="exambox"><small class="muted">سؤال ${qi+1} من ${Q.length} · ${q.ch} · الوقت <b id="clock">--:--</b></small>
   <div class="prog"><i style="width:${qi/Q.length*100}%"></i></div>
   <div class="q">${q.q}</div>${q.o.map((o,i)=>`<button class="opt" onclick="pick(${i})">${o}</button>`).join('')}<div id="fb"></div></div>`;}
-function pick(i){if(locked)return;locked=true;const q=Q[qi];const bs=document.querySelectorAll('.opt');
-  bs[q.a].classList.add('ok');if(i==q.a){sc++;}else{bs[i].classList.add('no');wrong.push({q,i});}
+function pick(i){if(locked)return;locked=true;var q=Q[qi];var bs=document.querySelectorAll('.opt');
+  answers[BANK.indexOf(q)]=i;
+  bs[q.a].classList.add('ok');if(i==q.a){sc++;}else{bs[i].classList.add('no');wrong.push({q:q,i:i});}
   document.getElementById('fb').innerHTML=`<div class="exp">${i==q.a?'✅ إجابة صحيحة.':'❌ الإجابة الصحيحة: '+q.o[q.a]+'.'} ${q.e||''}</div>
   <div class="cta"><button class="btn alt" onclick="next()">${qi<Q.length-1?'السؤال التالي':'النتيجة'}</button></div>`;}
 function next(){qi++;if(qi<Q.length)ask();else fin();}
-function fin(){clearInterval(timer);const pct=Math.round(sc/Q.length*100);
-  const by={};Q.forEach(q=>{by[q.ch]=by[q.ch]||[0,0];by[q.ch][0]++;});wrong.forEach(w=>by[w.q.ch][1]++);
+function fin(){clearInterval(timer);var pct=Math.round(sc/Q.length*100);
+  var by={};Q.forEach(function(q){by[q.ch]=by[q.ch]||[0,0];by[q.ch][0]++;});wrong.forEach(function(w){by[w.q.ch][1]++;});
   document.getElementById('exam').innerHTML=`<div class="exambox"><h2 style="color:var(--navy);margin-top:0">النتيجة: ${sc} من ${Q.length} — ${pct}%</h2>
   <p>${pct>=85?'ممتاز 🌟 راجعي الأخطاء فقط.':pct>=65?'جيد، راجعي الأخطاء أدناه ثم أعيدي المحاولة.':'تحتاجين إلى مراجعة الدروس قبل إعادة الامتحان.'}</p>
-  <table class="data"><tr><th>الفصل</th><th>الأسئلة</th><th>الصحيحة</th></tr>${Object.keys(by).map(k=>`<tr><td>${k}</td><td>${by[k][0]}</td><td>${by[k][0]-by[k][1]}</td></tr>`).join('')}</table>
-  ${wrong.length?'<h3>مراجعة الأخطاء</h3>'+wrong.map(w=>`<details open><summary>${w.q.q}</summary><p>إجابتك: ${w.q.o[w.i]}<br>الصحيحة: <b>${w.q.o[w.q.a]}</b></p><p>${w.q.e||''}</p></details>`).join(''):'<p>لا أخطاء — نتيجة كاملة.</p>'}
-  <div class="cta"><button class="btn" onclick="start()">امتحان جديد</button><a class="btn ghost" href="bank.html">مراجعة بنك الأسئلة</a></div></div>`;}
-document.addEventListener('DOMContentLoaded',()=>{
-  fetch('bank.json').then(r=>r.json()).then(d=>{BANK=d;
+  <table class="data"><tr><th>الفصل</th><th>الأسئلة</th><th>الصحيحة</th></tr>${Object.keys(by).map(function(k){return `<tr><td>${k}</td><td>${by[k][0]}</td><td>${by[k][0]-by[k][1]}</td></tr>`}).join('')}</table>
+  ${wrong.length?'<h3>مراجعة الأخطاء</h3>'+wrong.map(function(w){return `<details open><summary>${w.q.q}</summary><p>إجابتك: ${w.q.o[w.i]}<br>الصحيحة: <b>${w.q.o[w.q.a]}</b></p><p>${w.q.e||''}</p></details>`}).join(''):'<p>لا أخطاء — نتيجة كاملة.</p>'}
+  <div class="cta"><button class="btn" onclick="start()">امتحان جديد</button><a class="btn ghost" href="bank.html">مراجعة بنك الأسئلة</a></div></div>`;
+  if(att){var a=att;att=null;try{rpc('pa_submit',{p_attempt:a,p_answers:answers}).catch(function(){});}catch(e){}}
+}
+document.addEventListener('DOMContentLoaded',function(){
+  var nm=document.getElementById('nm');
+  if(nm)nm.value=savedName();
+  fetch('bank.json').then(function(r){return r.json()}).then(function(d){BANK=d;
     document.getElementById('cnt').textContent=d.length;
     document.getElementById('intro').style.display='block';});
 });
@@ -44,6 +65,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 <main><div class="chaphead"><div class="k">الامتحان</div><h1>امتحان المقرر</h1><p>٢٥ سؤالاً عشوائياً من بنك أسئلة المقرر (<span id="cnt">…</span> سؤالاً)، بوقت ساعة واحدة، وتُعرض النتيجة مع مراجعة كل خطأ.</p></div>
 <div id="intro" style="display:none" class="exambox"><h2 style="margin-top:0;color:var(--navy)">قبل أن تبدئي</h2>
 <ul><li>الأسئلة اختيار من متعدد، سؤال واحد في كل شاشة.</li><li>بعد اختيار الإجابة تظهر الصحيحة فوراً مع شرح قصير.</li><li>الوقت ساعة واحدة، وفي نهايته تُعرض النتيجة تلقائياً.</li><li>يمكنك إعادة الامتحان أي عدد من المرات — تُختار أسئلة جديدة كل مرة.</li></ul>
+<div style="margin:14px 0 4px"><label for="nm" style="display:block;font-weight:700;color:var(--navy);margin-bottom:5px">اسمك الثلاثي</label>
+<input id="nm" type="text" maxlength="120" autocomplete="name" placeholder="مثال: مريم أحمد محمد" style="width:100%;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)">
+<small class="muted" style="display:block;margin-top:5px">الاسم يظهر للمعلمة في سجل المتابعة. لو سبتيه فاضي، المحاولة تُسجل من غير اسم.</small></div>
 <div class="cta"><button class="btn" onclick="start()">ابدئي الامتحان</button><a class="btn ghost" href="bank.html">راجعي بنك الأسئلة أولاً</a></div></div>
 <div id="exam" style="display:none"></div></main>
 <script src="app.js"></script>
