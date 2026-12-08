@@ -12,7 +12,7 @@ var PAPERS={
  ch2:{label:'امتحان الفصل الثاني',tag:'الفصل الثاني',n:10,min:20,desc:'١٠ أسئلة من الفصل الثاني · أدوات التمرينات الفنية، بوقت عشرين دقيقة.'},
  ch3:{label:'امتحان الفصل الثالث',tag:'الفصل الثالث',n:10,min:20,desc:'١٠ أسئلة من الفصل الثالث · أداة الطوق، بوقت عشرين دقيقة.'},
  ch4:{label:'امتحان الفصل الرابع',tag:'الفصل الرابع',n:10,min:20,desc:'١٠ أسئلة من الفصل الرابع · العروض الرياضية، بوقت عشرين دقيقة.'},
- app1:{label:'امتحان ملحق (١)',tag:'ملحق (1)',n:10,min:20,desc:'١٠ أسئلة من ملحق (١) · الأوضاع وكتابة التمرين، بوقت عشرين دقيقة.'}
+ app1:{label:'امتحان ملحق (١)',tag:'ملحق (1)',n:8,min:20,desc:'٨ أسئلة من ملحق (١) · الأوضاع وكتابة التمرين، بوقت عشرين دقيقة.'}
 };
 var PAPER=(function(){var p=new URLSearchParams(location.search).get('paper')||'full';return PAPERS[p]?p:'full';})();
 var P=PAPERS[PAPER];
@@ -26,14 +26,21 @@ function savedName(){try{return localStorage.getItem('pa_name')||''}catch(e){ret
 function rememberName(v){try{localStorage.setItem('pa_name',v)}catch(e){}}
 function savedEmail(){try{return localStorage.getItem('pa_email')||''}catch(e){return ''}}
 function rememberEmail(v){try{localStorage.setItem('pa_email',v)}catch(e){}}
-function pool(){
+function pool(seen){
+  var ss={};(seen||[]).forEach(function(i){ss[i]=1;});
+  var fresh=function(list){return list.filter(function(q){return !ss[BANK.indexOf(q)];});};
   if(PAPER==='full'){
     var by={};BANK.forEach(function(q){(by[q.ch]=by[q.ch]||[]).push(q)});
     var total=Math.min(25,BANK.length),keys=Object.keys(by),acc=[];
-    keys.forEach(function(k){var take=Math.max(2,Math.round(total*by[k].length/BANK.length));acc=acc.concat(sh(by[k].slice()).slice(0,take));});
+    keys.forEach(function(k){
+      var take=Math.max(2,Math.round(total*by[k].length/BANK.length));
+      var f=fresh(by[k]);var arr=f.length>=take?f:by[k];
+      acc=acc.concat(sh(arr.slice()).slice(0,take));
+    });
     return sh(acc).slice(0,total);
   }
   var mine=BANK.filter(function(q){return String(q.ch||'').indexOf(P.tag)===0});
+  var f2=fresh(mine);if(f2.length>=P.n)mine=f2;
   return sh(mine.slice()).slice(0,Math.min(P.n,mine.length));
 }
 async function start(){
@@ -45,7 +52,9 @@ async function start(){
   if(msg)msg.textContent='جارٍ التحضير...';
   try{
     if(!BANK.length){BANK=await (await fetch('bank.json')).json();}
-    var qs=pool();
+    var seen=[];
+    try{seen=await rpc('pa_seen',{p_name:name,p_email:mail,p_paper:PAPER})||[];}catch(e){seen=[];}
+    var qs=pool(seen);
     if(!qs.length){busy=false;if(msg)msg.textContent='لا توجد أسئلة لهذا الجزء بعد.';return;}
     var idxs=qs.map(function(q){return BANK.indexOf(q)});
     var id=null;
