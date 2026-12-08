@@ -88,7 +88,7 @@ document.addEventListener('DOMContentLoaded',function(){
   var c=document.getElementById('pcount');if(c)c.textContent=P.label;
   document.title=P.label+' | تطبيقات عملية في مجال التخصص (1)';
   fetch('bank.json').then(function(r){return r.json()}).then(function(d){BANK=d;
-    document.getElementById('cnt').textContent=d.length;
+    var cn=document.getElementById('cnt');if(cn)cn.textContent=d.length;
     document.getElementById('intro').style.display='block';});
 });
 </script>
