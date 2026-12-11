@@ -4,7 +4,7 @@
 <meta name="description" content="تطبيقات عملية في مجال التخصص (1) — تمرينات وعروض رياضية، أ.د إيمان جمال حافظ">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"><script>
-var BANK=[],Q=[],qi=0,sc=0,wrong=[],locked=false,timer=null,left=3600,att=null,answers={},busy=false;
+var BANK=[],Q=[],qi=0,sc=0,wrong=[],locked=false,timer=null,left=3600,att=null,answers={},busy=false,pendingSubmit=null,confirmedName='';
 var SB_URL='https://qsaygcxbxpznyylhmdou.supabase.co',SB_KEY='sb_publishable_6VuUvs-uAh1dORIwG9-5zg_hvZiLcgw';
 var PAPERS={
  full:{label:'الامتحان الشامل',tag:null,n:25,min:60,desc:'٢٥ سؤالاً عشوائياً من كل الفصول، بوقت ساعة واحدة.'},
@@ -21,9 +21,10 @@ function rpc(fn,args){
    .then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}
      if(!r.ok){throw new Error((j&&j.message)||'error')}return j;});});
 }
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function normName(v){return String(v==null?'':v).replace(/\s+/g,' ').trim();}
 function sh(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),v=a[i];a[i]=a[j];a[j]=v;}return a;}
-function savedName(){try{return localStorage.getItem('pa_name')||''}catch(e){return ''}}
-function rememberName(v){try{localStorage.setItem('pa_name',v)}catch(e){}}
 function pool(seen){
   var ss={};(seen||[]).forEach(function(i){ss[i]=1;});
   var fresh=function(list){return list.filter(function(q){return !ss[BANK.indexOf(q)];});};
@@ -41,28 +42,80 @@ function pool(seen){
   var f2=fresh(mine);if(f2.length>=P.n)mine=f2;
   return sh(mine.slice()).slice(0,Math.min(P.n,mine.length));
 }
-async function start(){
-  if(busy)return;busy=true;
-  var nm=document.getElementById('nm'),msg=document.getElementById('nmsg');
-  var name=(nm?nm.value:'').trim().replace(/\s+/g,' ');
-  var mail='';
-  rememberName(name);
-  if(msg)msg.textContent='جارٍ التحضير...';
+/* ---- step 1: validate the name, then ask for confirmation ---- */
+function startClick(){
+  if(busy)return;
+  var nm=document.getElementById('nm'),msg=document.getElementById('nmsg'),c=document.getElementById('nmconfirm');
+  var name=normName(nm?nm.value:'');
+  if(!name){
+    if(c)c.style.display='none';
+    if(msg){msg.style.color='#b00020';msg.style.fontWeight='700';msg.textContent='لازم تكتبي اسمك الثلاثي الأول قبل بدء الامتحان — الامتحان مش هيبدأ من غير اسم.';}
+    if(nm){nm.focus();}
+    return;
+  }
+  if(msg){msg.style.color='';msg.style.fontWeight='';msg.textContent='';}
+  confirmedName=name;
+  if(c){
+    c.innerHTML='<div style="font-weight:700;color:var(--navy);margin-bottom:5px">هتتسجل المحاولة باسم: '+esc(name)+'</div>'+
+      '<div style="color:#4a5260;font-size:14px;margin-bottom:8px">لو الاسم مش صح، عدّليه قبل ما تبدئي. الاسم بيتسجل زي ما هو مكتوب.</div>'+
+      '<button class="btn" onclick="beginExam()">الاسم صح · ابدئي الامتحان</button> <button class="btn ghost" onclick="cancelConfirm()">تعديل الاسم</button>';
+    c.style.display='block';
+  }
+}
+function cancelConfirm(){
+  var c=document.getElementById('nmconfirm');if(c)c.style.display='none';
+  confirmedName='';
+  var nm=document.getElementById('nm');if(nm)nm.focus();
+}
+/* ---- step 2: register the attempt FIRST; the exam only opens if that succeeds ---- */
+async function beginExam(){
+  if(busy)return;
+  var name=confirmedName||normName(document.getElementById('nm').value);
+  var msg=document.getElementById('nmsg'),c=document.getElementById('nmconfirm');
+  if(!name){startClick();return;}
+  busy=true;
+  if(c)c.style.display='none';
+  var say=function(t,color,bold){if(msg){msg.style.color=color||'';msg.style.fontWeight=bold?'700':'';msg.textContent=t;}};
+  say('جارٍ تسجيل بداية المحاولة...','#4a5260',false);
   try{
     if(!BANK.length){BANK=await (await fetch('bank.json')).json();}
     var seen=[];
-    try{seen=await rpc('pa_seen',{p_name:name,p_email:mail,p_paper:PAPER})||[];}catch(e){seen=[];}
+    try{seen=await rpc('pa_seen',{p_name:name,p_email:'',p_paper:PAPER})||[];}catch(e){seen=[];}
     var qs=pool(seen);
-    if(!qs.length){busy=false;if(msg)msg.textContent='لا توجد أسئلة لهذا الجزء بعد.';return;}
-    var idxs=qs.map(function(q){return BANK.indexOf(q)});
+    if(!qs.length){busy=false;say('لا توجد أسئلة لهذا الجزء بعد.','#4a5260',false);return;}
+    var idxs=qs.map(function(q){return BANK.indexOf(q);});
     var id=null;
-    try{id=await rpc('pa_start',{p_name:name,p_email:mail,p_questions:idxs,p_paper:PAPER});}catch(e){id=null;}
-    att=id;Q=qs;qi=0;sc=0;wrong=[];answers={};left=P.min*60;busy=false;
-    if(msg)msg.textContent='';
-    document.getElementById('intro').style.display='none';
+    for(var t=0;t<3;t++){
+      try{id=await rpc('pa_start',{p_name:name,p_email:'',p_questions:idxs,p_paper:PAPER});}catch(e){id=null;}
+      if(id!==null&&id!==undefined&&id!=='')break;
+      id=null;
+      if(t<2){say('تعذر تسجيل بداية المحاولة، جارٍ إعادة المحاولة... ('+(t+2)+' من ٣)','#4a5260',false);await sleep(800*(t+1));}
+    }
+    if(id===null){
+      busy=false;
+      if(msg){
+        msg.style.color='#b00020';msg.style.fontWeight='700';
+        msg.innerHTML='⚠️ <b>لم يتم تسجيل المحاولة، فالامتحان لم يبدأ.</b><br>'+
+          '<span style="font-weight:400;color:#4a5260">المشكلة في الاتصال بقاعدة البيانات، ومش فيكي. محدش هيتحسب عليه حاجة دلوقتي.<br>'+
+          'اضغطي «حاولي تاني» بعد لحظة. لو المشكلة كمّلت، بلّغي د. إيمان قبل ما تحاولي تاني.</span><br>'+
+          '<button class="btn" style="margin-top:8px" onclick="beginExam()">حاولي تاني</button>';
+      }
+      return;
+    }
+    att=id;Q=qs;qi=0;sc=0;wrong=[];answers={};pendingSubmit=null;left=P.min*60;busy=false;
+    say('','','');
+    var intro=document.getElementById('intro');if(intro)intro.style.display='none';
     document.getElementById('exam').style.display='block';
     clearInterval(timer);timer=setInterval(tick,1000);ask();
-  }catch(e){busy=false;if(msg)msg.textContent='تعذر تجهيز الأسئلة. تحققي من الاتصال وحاولي مرة أخرى.';}
+  }catch(e){
+    busy=false;
+    if(msg){
+      msg.style.color='#b00020';msg.style.fontWeight='700';
+      msg.innerHTML='⚠️ <b>لم يتم تسجيل المحاولة، فالامتحان لم يبدأ.</b><br>'+
+        '<span style="font-weight:400;color:#4a5260">تعذر تجهيز الأسئلة. تحققي من الاتصال وحاولي مرة أخرى.</span><br>'+
+        '<button class="btn" style="margin-top:8px" onclick="beginExam()">حاولي تاني</button>';
+    }
+  }
 }
 function tick(){left--;if(left<=0){clearInterval(timer);fin();return;}
   var c=document.getElementById('clock');if(c)c.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');}
@@ -83,12 +136,43 @@ function fin(){clearInterval(timer);var pct=Math.round(sc/Q.length*100);
   <p>${pct>=85?'ممتاز 🌟 راجعي الأخطاء فقط.':pct>=65?'جيد، راجعي الأخطاء أدناه ثم أعيدي المحاولة.':'تحتاجين إلى مراجعة الدروس قبل إعادة الامتحان.'}</p>
   <table class="data"><tr><th>الفصل</th><th>الأسئلة</th><th>الصحيحة</th></tr>${Object.keys(by).map(function(k){return `<tr><td>${k}</td><td>${by[k][0]}</td><td>${by[k][0]-by[k][1]}</td></tr>`}).join('')}</table>
   ${wrong.length?'<h3>مراجعة الأخطاء</h3>'+wrong.map(function(w){return `<details open><summary>${w.q.q}</summary><p>إجابتك: ${w.q.o[w.i]}<br>الصحيحة: <b>${w.q.o[w.q.a]}</b></p><p>${w.q.e||''}</p></details>`}).join(''):'<p>لا أخطاء — نتيجة كاملة.</p>'}
-  <div class="cta"><button class="btn" onclick="start()">إعادة الامتحان</button><a class="btn ghost" href="bank.html">مراجعة بنك الأسئلة</a></div></div>`;
-  if(att){var a=att;att=null;try{rpc('pa_submit',{p_attempt:a,p_answers:answers}).catch(function(){});}catch(e){}}
+  <div id="submsg" style="margin:10px 0;font-size:15px"></div>
+  <div class="cta"><button class="btn" onclick="backToIntro()">إعادة الامتحان</button><a class="btn ghost" href="bank.html">مراجعة بنك الأسئلة</a></div></div>`;
+  var a=att;att=null;
+  if(a){pendingSubmit={id:a,answers:JSON.parse(JSON.stringify(answers))};sendSubmit(1);}
+}
+function sendSubmit(n){
+  if(!pendingSubmit)return;
+  var ps=pendingSubmit,el=document.getElementById('submsg');
+  if(el){el.style.color='#4a5260';el.style.fontWeight='';el.textContent='جارٍ تسجيل النتيجة في سجل المعلمة...';}
+  rpc('pa_submit',{p_attempt:ps.id,p_answers:ps.answers}).then(function(){
+    pendingSubmit=null;
+    if(el){el.style.color='#1a7f37';el.textContent='✅ تم تسجيل النتيجة في سجل المعلمة.';}
+  }).catch(function(){
+    if(n<3){
+      if(el){el.style.color='#4a5260';el.textContent='تعذر تسجيل النتيجة، جارٍ إعادة المحاولة... ('+(n+1)+' من ٣)';}
+      setTimeout(function(){sendSubmit(n+1);},900*n);
+    }else if(el){
+      el.style.color='#b00020';el.style.fontWeight='700';
+      el.innerHTML='⚠️ النتيجة ظاهرة هنا بس <b>لم تُسجل في سجل المعلمة</b> (مشكلة اتصال). '+
+        'اضغطي الزر قبل ما تقفلي الصفحة، وبلّغي د. إيمان لو مااتسجلتش.'+
+        '<br><button class="btn" style="margin-top:8px" onclick="sendSubmit(1)">إعادة محاولة تسجيل النتيجة</button>';
+    }
+  });
+}
+function backToIntro(){
+  clearInterval(timer);timer=null;
+  Q=[];qi=0;sc=0;wrong=[];answers={};att=null;pendingSubmit=null;busy=false;confirmedName='';left=P.min*60;
+  var ex=document.getElementById('exam');if(ex){ex.style.display='none';ex.innerHTML='';}
+  var intro=document.getElementById('intro');if(intro)intro.style.display='block';
+  var nm=document.getElementById('nm');if(nm)nm.value='';
+  var c=document.getElementById('nmconfirm');if(c){c.style.display='none';c.innerHTML='';}
+  var msg=document.getElementById('nmsg');if(msg){msg.style.color='';msg.style.fontWeight='';msg.textContent='';}
+  window.scrollTo(0,0);
 }
 document.addEventListener('DOMContentLoaded',function(){
   var nm=document.getElementById('nm');
-  if(nm)nm.value=savedName();
+  if(nm)nm.value='';
   var t=document.getElementById('ph1');if(t)t.textContent=P.label;
   var d=document.getElementById('pdesc');if(d)d.textContent=P.desc;
   var c=document.getElementById('pcount');if(c)c.textContent=P.label;
@@ -103,10 +187,11 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="intro" style="display:none" class="exambox"><h2 style="margin-top:0;color:var(--navy)">قبل أن تبدئي</h2>
 <ul><li>الأسئلة اختيار من متعدد، سؤال واحد في كل شاشة.</li><li>بعد اختيار الإجابة تظهر الصحيحة فوراً مع شرح قصير.</li><li>عند انتهاء الوقت تُعرض النتيجة تلقائياً.</li><li>يمكنك إعادة الامتحان أي عدد من المرات — تُختار أسئلة جديدة كل مرة.</li></ul>
 <div style="margin:14px 0 4px"><label for="nm" style="display:block;font-weight:700;color:var(--navy);margin-bottom:5px">اسمك الثلاثي</label>
-<input id="nm" type="text" maxlength="120" autocomplete="name" placeholder="مثال: مريم أحمد محمد" style="width:100%;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)">
-<small class="muted" style="display:block;margin-top:5px">الاسم يظهر للمعلمة في سجل المتابعة. لو سبتيه فاضي، المحاولة تُسجل من غير اسم.</small></div>
+<input id="nm" type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="مثال: مريم أحمد محمد" style="width:100%;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)">
+<small class="muted" style="display:block;margin-top:5px">الاسم يظهر للمعلمة في سجل المتابعة، ولا بد من كتابته قبل بدء الامتحان. لو الجهاز مشترك، اتأكدي إن الاسم المكتوب اسمك إنتي.</small></div>
+<div id="nmconfirm" style="display:none;margin:12px 0 0;padding:10px 12px;border:1px solid #c7cedb;border-radius:9px;background:#f7f9fc"></div>
 
-<div class="cta"><button class="btn" onclick="start()">ابدئي الامتحان</button><a class="btn ghost" href="bank.html">راجعي بنك الأسئلة أولاً</a></div>
+<div class="cta"><button class="btn" onclick="startClick()">ابدئي الامتحان</button><a class="btn ghost" href="bank.html">راجعي بنك الأسئلة أولاً</a></div>
 <div id="nmsg" class="muted" style="margin-top:8px"></div></div>
 <div id="exam" style="display:none"></div></main>
 <script src="app.js"></script>
